@@ -9,6 +9,7 @@ const CALLBACK_COOKIE = "imperial_library_oauth_callback";
 const SESSION_LIFETIME_SECONDS = 60 * 60 * 24 * 14;
 const STATE_LIFETIME_MS = 10 * 60 * 1000;
 const DISCORD_API = "https://discord.com/api/v10";
+const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
 
 export type LibraryIdentity = {
   discordId: string;
@@ -87,6 +88,16 @@ function configuredOAuth() {
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
+export function buildDiscordAuthorizeUrl(clientId: string, redirectUri: string, state: string) {
+  const authorizeUrl = new URL(DISCORD_AUTHORIZE_URL);
+  authorizeUrl.searchParams.set("response_type", "code");
+  authorizeUrl.searchParams.set("client_id", clientId);
+  authorizeUrl.searchParams.set("scope", "identify");
+  authorizeUrl.searchParams.set("state", state);
+  authorizeUrl.searchParams.set("redirect_uri", redirectUri);
+  return authorizeUrl.toString();
+}
+
 export function registerLibraryAuthRoutes(app: Express) {
   app.post("/api/library/auth/login", (req: Request, res: Response) => {
     const oauth = configuredOAuth();
@@ -126,15 +137,8 @@ export function registerLibraryAuthRoutes(app: Express) {
     res.cookie(STATE_COOKIE, nonce, cookieOptions);
     res.cookie(CALLBACK_COOKIE, Buffer.from(redirectUri).toString("base64url"), cookieOptions);
 
-    const authorizeUrl = new URL(`${DISCORD_API}/oauth2/authorize`);
-    authorizeUrl.searchParams.set("response_type", "code");
-    authorizeUrl.searchParams.set("client_id", oauth.clientId);
-    authorizeUrl.searchParams.set("scope", "identify");
-    authorizeUrl.searchParams.set("state", nonce);
-    authorizeUrl.searchParams.set("redirect_uri", redirectUri);
-
     res.setHeader("Cache-Control", "no-store");
-    res.json({ authorizationUrl: authorizeUrl.toString() });
+    res.json({ authorizationUrl: buildDiscordAuthorizeUrl(oauth.clientId, redirectUri, nonce) });
   });
 
   app.get("/api/library/auth/callback", async (req: Request, res: Response) => {

@@ -1,8 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPermissions } from "./library-auth";
+import { buildDiscordAuthorizeUrl, getPermissions } from "./library-auth";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("Discord OAuth authorization URL", () => {
+  it("uses the official authorization endpoint with identify scope", () => {
+    const redirectUri = "https://library.example/api/library/auth/callback";
+    const url = new URL(buildDiscordAuthorizeUrl("test-client-id", redirectUri, "test-state"));
+
+    expect(`${url.origin}${url.pathname}`).toBe("https://discord.com/oauth2/authorize");
+    expect(url.searchParams.get("response_type")).toBe("code");
+    expect(url.searchParams.get("client_id")).toBe("test-client-id");
+    expect(url.searchParams.get("scope")).toBe("identify");
+    expect(url.searchParams.get("state")).toBe("test-state");
+    expect(url.searchParams.get("redirect_uri")).toBe(redirectUri);
+  });
 });
 
 describe("Discord ID permissions", () => {
