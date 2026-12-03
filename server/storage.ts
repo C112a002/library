@@ -5,6 +5,8 @@
 //   persist only the object key in DB and issue short-lived signed URLs via storageGetSignedUrl(key, 300)
 //   after authenticating & authorizing the end-user in your backend.
 
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ENV } from "./_core/env";
 
 function getForgeConfig() {
@@ -18,6 +20,50 @@ function getForgeConfig() {
   }
 
   return { forgeUrl: forgeUrl.replace(/\/+$/, ""), forgeKey };
+}
+
+type R2Config = {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucketName: string;
+};
+
+let r2Cache: { config: R2Config; client: S3Client } | null = null;
+
+function getR2Resources() {
+  const config: R2Config = {
+    accountId: process.env.R2_ACCOUNT_ID?.trim() ?? "",
+    accessKeyId: process.env.R2_ACCESS_KEY_ID?.trim() ?? "",
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY?.trim() ?? "",
+    bucketName: process.env.R2_BUCKET_NAME?.trim() ?? "",
+  };
+  if (!config.accountId || !config.accessKeyId || !config.secretAccessKey || !config.bucketName) {
+    throw new Error(
+      "R2 storage config missing: set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME",
+    );
+  }
+
+  if (
+    !r2Cache ||
+    r2Cache.config.accountId !== config.accountId ||
+    r2Cache.config.accessKeyId !== config.accessKeyId ||
+    r2Cache.config.secretAccessKey !== config.secretAccessKey ||
+    r2Cache.config.bucketName !== config.bucketName
+  ) {
+    r2Cache = {
+      config,
+      client: new S3Client({
+        region: "auto",
+        endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+        credentials: {
+          accessKeyId: config.accessKeyId,
+          secretAccessKey: config.secretAccessKey,
+        },
+      }),
+    };
+  }
+  return { client: r2Cache.client, bucketName: config.bucketName };
 }
 
 function normalizeKey(relKey: string): string {
@@ -102,17 +148,25 @@ export async function storagePutPublic(
 }
 
 /**
- * Upload an access-controlled private file under `private/`.
- * Returns `{ key }` only — `/manus-storage/private/*` is permanently blocked (404).
- * Store `key` in your DB and issue short-lived URLs via `storageGetSignedUrl(key, 300)`
- * after authorizing the requesting user in your backend.
+ * Upload an access-controlled private file under `private/` to the R2 bucket.
+ * Store only the object key in the database; never expose the bucket publicly.
  */
 export async function storagePutPrivate(
   relKey: string,
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string }> {
-  const { key } = await storagePut(ensureSpacePrefix(relKey, "private/"), data, contentType);
+  const { client, bucketName } = getR2Resources();
+  const key = appendHashSuffix(ensureSpacePrefix(relKey, "private/"));
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+      Body: typeof data === "string" ? Buffer.from(data) : data,
+      ContentType: contentType,
+      CacheControl: "private, no-store",
+    }),
+  );
   return { key };
 }
 
@@ -127,37 +181,23 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
 }
 
 /**
- * Issue a temporary signed CDN download URL via Forge.
- * `expiresSeconds` is clamped to Forge's valid range `[60, 3600]` seconds when provided.
+ * Issue a short-lived R2 signed GET URL after the caller has authorized the reader.
+ * `expiresSeconds` is clamped to `[60, 3600]` seconds when provided.
  */
 export async function storageGetSignedUrl(
   relKey: string,
   expiresSeconds?: number,
 ): Promise<string> {
-  const { forgeUrl, forgeKey } = getForgeConfig();
+  const { client, bucketName } = getR2Resources();
   const key = normalizeKey(relKey);
-
-  const getUrl = new URL("v1/storage/presign/get", forgeUrl + "/");
-  getUrl.searchParams.set("path", key);
-  if (
-    typeof expiresSeconds === "number" &&
-    Number.isFinite(expiresSeconds) &&
-    expiresSeconds > 0
-  ) {
-    const clamped = Math.min(3600, Math.max(60, Math.floor(expiresSeconds)));
-    getUrl.searchParams.set("expires", String(clamped));
-  }
-
-  const resp = await fetch(getUrl, {
-    headers: { Authorization: `Bearer ${forgeKey}` },
-  });
-
-  if (!resp.ok) {
-    const msg = await resp.text().catch(() => resp.statusText);
-    throw new Error(`Storage signed URL failed (${resp.status}): ${msg}`);
-  }
-
-  const { url } = (await resp.json()) as { url: string };
-  if (!url) throw new Error("Storage did not return a download URL");
-  return url;
+  if (!key.startsWith("private/")) throw new Error("R2 signed downloads are restricted to private/ objects");
+  const requested = Number.isFinite(expiresSeconds) && (expiresSeconds ?? 0) > 0
+    ? Math.floor(expiresSeconds!)
+    : 300;
+  const expiresIn = Math.min(3600, Math.max(60, requested));
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({ Bucket: bucketName, Key: key, ResponseCacheControl: "private, no-store" }),
+    { expiresIn },
+  );
 }

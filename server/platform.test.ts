@@ -5,7 +5,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { sdk } from "./_core/sdk";
 import { listLLMModels } from "./_core/llm";
 import { generateImage } from "./_core/imageGeneration";
-import { storageGetSignedUrl, storagePutPrivate, storagePutPublic } from "./storage";
+import { storagePutPublic } from "./storage";
 import { COOKIE_NAME } from "../shared/const";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -41,32 +41,17 @@ describe("current platform integration", () => {
     expect(request).toHaveBeenCalledTimes(4);
     expect(JSON.parse(request.mock.calls[0][1].body)).toHaveProperty("originalImages");
   });
-  it("routes public/private storage helpers and short-lived signed URLs cleanly", async () => {
+  it("routes public assets through the existing managed storage helper", async () => {
     vi.stubEnv("MANUS_API_URL", "https://api.example"); vi.stubEnv("MANUS_API_KEY", "test-only");
     const request = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://upload.example/pub" })))
       .mockResolvedValueOnce(new Response(""))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://upload.example/priv" })))
-      .mockResolvedValueOnce(new Response(""))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://cdn.example/priv?Expires=300" })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://cdn.example/priv?Expires=60" })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://cdn.example/priv?Expires=3600" })));
+      .mockResolvedValueOnce(new Response(""));
     vi.stubGlobal("fetch", request);
     const pub = await storagePutPublic("avatars/a.png", "ok", "image/png");
     expect(pub.key).toMatch(/^public\/avatars\/a_[0-9a-f]{8}\.png$/);
     expect(pub.url).toBe(`/manus-storage/${pub.key}`);
-    const priv = await storagePutPrivate("invoices/inv.pdf", "secret", "application/pdf");
-    expect(priv.key).toMatch(/^private\/invoices\/inv_[0-9a-f]{8}\.pdf$/);
-    expect("url" in priv).toBe(false);
-    const signed = await storageGetSignedUrl(priv.key, 300);
-    expect(signed).toBe("https://cdn.example/priv?Expires=300");
-    const signUrl = new URL(String(request.mock.calls[4][0]));
-    expect(signUrl.searchParams.get("path")).toBe(priv.key);
-    expect(signUrl.searchParams.get("expires")).toBe("300");
-    await storageGetSignedUrl(priv.key, 30);
-    expect(new URL(String(request.mock.calls[5][0])).searchParams.get("expires")).toBe("60");
-    await storageGetSignedUrl(priv.key, 86400);
-    expect(new URL(String(request.mock.calls[6][0])).searchParams.get("expires")).toBe("3600");
+    expect(request).toHaveBeenCalledTimes(2);
   });
   it("uses a distinct secure app cookie behind the HTTPS Preview proxy", () => {
     expect(COOKIE_NAME).not.toBe("app_session_id");
