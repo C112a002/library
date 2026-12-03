@@ -20,26 +20,28 @@
 | `LIBRARY_ADMIN_DISCORD_IDS` | 可上傳 PDF 並發佈書籍的 Discord 使用者 ID；可用逗號或空白分隔多個 ID |
 | `LIBRARY_CONFIDENTIAL_DISCORD_IDS` | 可檢索及下載機密書籍的 Discord 使用者 ID；可用逗號或空白分隔多個 ID |
 
-## Railway 與 Cloudflare R2
+## Railway Storage Bucket
 
-Railway 應用程式服務使用下列 R2 變數儲存私有 PDF。Cloudflare R2 S3 API endpoint 由 Account ID 組成，region 固定使用 `auto`，因此無須另外設定 endpoint 或 region。建立 R2 bucket 和 S3 API token 後，請把下列值以 Railway Variables 安全保存；不要放入 Git。
+在 Railway 專案畫布選擇 **Create → Bucket**，建立 Bucket 並選擇 production 環境和區域。Bucket 建立後無法更換區域；保持私有，不要設定公開存取。接著到 Bucket 的 **Credentials**，用 Railway Variables 的 **Add Reference** 把它的 S3 值接到圖書館服務下列變數，不要把 Secret Access Key 寫進 Git。
 
-| 變數 | 用途 |
-| --- | --- |
-| `R2_ACCOUNT_ID` | Cloudflare Account ID |
-| `R2_ACCESS_KEY_ID` | 限定該 R2 bucket 的 S3 API Access Key ID |
-| `R2_SECRET_ACCESS_KEY` | 對應的 S3 API Secret Access Key |
-| `R2_BUCKET_NAME` | 私有 PDF bucket 名稱；不要啟用公開存取 |
+| 圖書館服務變數 | Railway Bucket Credentials 來源 | 用途 |
+| --- | --- | --- |
+| `STORAGE_ENDPOINT` | `ENDPOINT` | S3 API endpoint，例如 `https://t3.storageapi.dev` |
+| `STORAGE_REGION` | `REGION` | S3 region，例如 `auto` |
+| `STORAGE_BUCKET_NAME` | `BUCKET` | S3 API bucket name（不是 `RAILWAY_BUCKET_NAME`） |
+| `STORAGE_ACCESS_KEY_ID` | `ACCESS_KEY_ID` | Bucket S3 access key |
+| `STORAGE_SECRET_ACCESS_KEY` | `SECRET_ACCESS_KEY` | Bucket S3 secret key |
+| `STORAGE_FORCE_PATH_STYLE` | 手動設定 | 新建 Bucket 通常用 `false`；僅在 Credentials 指示使用 path-style 時設為 `true` |
 
-資料庫另需 `DATABASE_URL` 指向 Railway MySQL。`MANUS_API_URL` 和 `MANUS_API_KEY` 仍只供未使用於圖書館主要流程的 Manus 範本整合（例如生成公開圖片）使用；R2 PDF 上傳及下載不再依賴它們。
+新建 Railway Bucket 使用 virtual-hosted URL。若 Credentials 頁面指出使用 path-style URL，才把 `STORAGE_FORCE_PATH_STYLE` 設為 `true`。資料庫另需 `DATABASE_URL` 指向 Railway MySQL。`MANUS_API_URL` 和 `MANUS_API_KEY` 仍只供未使用於圖書館主要流程的 Manus 範本整合（例如生成公開圖片）使用；PDF 上傳及下載不再依賴它們。
 
-若資料庫內已存在指向 Manus 儲存空間的書籍，需先將物件搬到 R2 並保留資料庫中的 object key（例如 `private/books/...`），否則舊書目會保留但 PDF 無法下載。
+Railway Storage Bucket 目前按儲存量以 US$0.015/GB-month 計費；Bucket API 操作和 Bucket egress 不另收費。Railway 目前未提供 Bucket 自動備份，請另行保留備份。若資料庫內已有指向 Manus 儲存空間或舊 R2 的書籍，需先把物件搬到 Railway Bucket 並保留資料庫中的 object key（例如 `private/books/...`），否則舊書目會保留但 PDF 無法下載。
 
 若權限名單沒有設定，該名單視為空，任何帳號都不會取得該項權限。管理員身分不會自動取得機密閱覽權限，兩份名單彼此獨立。
 
 ## 書籍與檔案
 
-登入只確認 Discord 帳號。一般使用者登入後不會自動取得管理或機密閱覽權限。只有管理員名單中的帳號可上傳及發佈 PDF，檔案上限為 20 MiB。伺服器會檢查 PDF 標頭，然後保存到私有 R2 bucket。每次下載都會再次檢查公開／機密分類與 Discord ID 權限，再簽發短效下載 URL。資料庫保存書目、發布者 ID 與檔案物件 key；session cookie 使用隨機 token，資料庫只保存 token 的 SHA-256 雜湊，最長有效 14 天，登出會撤銷 session。
+登入只確認 Discord 帳號。一般使用者登入後不會自動取得管理或機密閱覽權限。只有管理員名單中的帳號可上傳及發佈 PDF，檔案上限為 20 MiB。伺服器會檢查 PDF 標頭，然後保存到私有 Railway Storage Bucket。每次下載都會再次檢查公開／機密分類與 Discord ID 權限，再簽發短效下載 URL。資料庫保存書目、發布者 ID 與檔案物件 key；session cookie 使用隨機 token，資料庫只保存 token 的 SHA-256 雜湊，最長有效 14 天，登出會撤銷 session。
 
 ## 開發命令
 

@@ -22,40 +22,57 @@ function getForgeConfig() {
   return { forgeUrl: forgeUrl.replace(/\/+$/, ""), forgeKey };
 }
 
-type R2Config = {
-  accountId: string;
+type S3StorageConfig = {
+  endpoint: string;
+  region: string;
   accessKeyId: string;
   secretAccessKey: string;
   bucketName: string;
+  forcePathStyle: boolean;
 };
 
-let r2Cache: { config: R2Config; client: S3Client } | null = null;
+let storageCache: { config: S3StorageConfig; client: S3Client } | null = null;
 
-function getR2Resources() {
-  const config: R2Config = {
-    accountId: process.env.R2_ACCOUNT_ID?.trim() ?? "",
-    accessKeyId: process.env.R2_ACCESS_KEY_ID?.trim() ?? "",
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY?.trim() ?? "",
-    bucketName: process.env.R2_BUCKET_NAME?.trim() ?? "",
+function getStorageResources() {
+  const config: S3StorageConfig = {
+    endpoint: process.env.STORAGE_ENDPOINT?.trim().replace(/\/+$/, "") ?? "",
+    region: process.env.STORAGE_REGION?.trim() ?? "",
+    accessKeyId: process.env.STORAGE_ACCESS_KEY_ID?.trim() ?? "",
+    secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY?.trim() ?? "",
+    bucketName: process.env.STORAGE_BUCKET_NAME?.trim() ?? "",
+    forcePathStyle: process.env.STORAGE_FORCE_PATH_STYLE?.trim().toLowerCase() === "true",
   };
-  if (!config.accountId || !config.accessKeyId || !config.secretAccessKey || !config.bucketName) {
+  if (!config.endpoint || !config.region || !config.accessKeyId || !config.secretAccessKey || !config.bucketName) {
     throw new Error(
-      "R2 storage config missing: set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME",
+      "Storage config missing: set STORAGE_ENDPOINT, STORAGE_REGION, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY, and STORAGE_BUCKET_NAME",
     );
   }
 
+  let endpointUrl: URL;
+  try {
+    endpointUrl = new URL(config.endpoint);
+  } catch {
+    throw new Error("STORAGE_ENDPOINT must be a valid HTTPS URL");
+  }
+  if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password) {
+    throw new Error("STORAGE_ENDPOINT must be an HTTPS URL without embedded credentials");
+  }
+
   if (
-    !r2Cache ||
-    r2Cache.config.accountId !== config.accountId ||
-    r2Cache.config.accessKeyId !== config.accessKeyId ||
-    r2Cache.config.secretAccessKey !== config.secretAccessKey ||
-    r2Cache.config.bucketName !== config.bucketName
+    !storageCache ||
+    storageCache.config.endpoint !== config.endpoint ||
+    storageCache.config.region !== config.region ||
+    storageCache.config.accessKeyId !== config.accessKeyId ||
+    storageCache.config.secretAccessKey !== config.secretAccessKey ||
+    storageCache.config.bucketName !== config.bucketName ||
+    storageCache.config.forcePathStyle !== config.forcePathStyle
   ) {
-    r2Cache = {
+    storageCache = {
       config,
       client: new S3Client({
-        region: "auto",
-        endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
+        region: config.region,
+        endpoint: config.endpoint,
+        forcePathStyle: config.forcePathStyle,
         credentials: {
           accessKeyId: config.accessKeyId,
           secretAccessKey: config.secretAccessKey,
@@ -63,7 +80,7 @@ function getR2Resources() {
       }),
     };
   }
-  return { client: r2Cache.client, bucketName: config.bucketName };
+  return { client: storageCache.client, bucketName: config.bucketName };
 }
 
 function normalizeKey(relKey: string): string {
@@ -148,7 +165,7 @@ export async function storagePutPublic(
 }
 
 /**
- * Upload an access-controlled private file under `private/` to the R2 bucket.
+ * Upload an access-controlled private file under `private/` to the configured Railway S3 bucket.
  * Store only the object key in the database; never expose the bucket publicly.
  */
 export async function storagePutPrivate(
@@ -156,7 +173,7 @@ export async function storagePutPrivate(
   data: Buffer | Uint8Array | string,
   contentType = "application/octet-stream",
 ): Promise<{ key: string }> {
-  const { client, bucketName } = getR2Resources();
+  const { client, bucketName } = getStorageResources();
   const key = appendHashSuffix(ensureSpacePrefix(relKey, "private/"));
   await client.send(
     new PutObjectCommand({
@@ -181,16 +198,16 @@ export async function storageGet(relKey: string): Promise<{ key: string; url: st
 }
 
 /**
- * Issue a short-lived R2 signed GET URL after the caller has authorized the reader.
+ * Issue a short-lived signed GET URL after the caller has authorized the reader.
  * `expiresSeconds` is clamped to `[60, 3600]` seconds when provided.
  */
 export async function storageGetSignedUrl(
   relKey: string,
   expiresSeconds?: number,
 ): Promise<string> {
-  const { client, bucketName } = getR2Resources();
+  const { client, bucketName } = getStorageResources();
   const key = normalizeKey(relKey);
-  if (!key.startsWith("private/")) throw new Error("R2 signed downloads are restricted to private/ objects");
+  if (!key.startsWith("private/")) throw new Error("Signed downloads are restricted to private/ objects");
   const requested = Number.isFinite(expiresSeconds) && (expiresSeconds ?? 0) > 0
     ? Math.floor(expiresSeconds!)
     : 300;
