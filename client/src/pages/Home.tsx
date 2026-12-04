@@ -348,7 +348,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="site-footer"><div className="footer-brand"><img src="/imperial-crest.png" alt="" /><span>托爾尼斯暨瓦爾德里亞聯合帝國<br /><strong>國立圖書館</strong></span></div><p>此為純線上典藏機構，不設實體閱覽地址。</p><span className="footer-seal">FIAT LUX · LET THERE BE LIGHT</span></footer>
+      <footer className="site-footer"><div className="footer-brand"><img src="/imperial-crest.png" alt="" /><span>托爾尼斯暨瓦爾德里亞聯合帝國<br /><strong>國立圖書館</strong></span></div><p>此為純線上典藏機構，不設實體閱覽地址。</p><a className="footer-request-link" href="https://docs.google.com/forms/d/e/1FAIpQLSfBiAKxuKn0o0IF9rqFliPm_GtJDk-jFy6k-hM_msm2qk_qrw/viewform?usp=header" target="_blank" rel="noopener noreferrer">申請機密典藏存取權限</a><span className="footer-seal">FIAT LUX · LET THERE BE LIGHT</span></footer>
       {auth.authenticated && authLoading && <span className="sr-only">正在讀取登入狀態</span>}
       {!auth.authenticated && !authLoading && <span className="sr-only">{authLoading ? "" : "訪客閱覽模式"}</span>}
     </div>
