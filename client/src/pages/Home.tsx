@@ -229,11 +229,11 @@ export default function Home() {
     <div className="library-site">
       <div className="top-line" />
       <header className="site-header">
-        <a className="brand-lockup" href="#top" aria-label="國立圖書館首頁">
-          <span className="brand-mark"><img src="/imperial-crest.png" alt="聯合帝國圖書館徽章" /></span>
+        <a className="brand-lockup" href="#top" aria-label="索洛夫托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館首頁">
+          <span className="brand-mark"><img src="/imperial-crest.png" alt="索洛夫托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館徽章" /></span>
           <span className="brand-copy">
-            <span className="brand-name">聯合帝國國立圖書館</span>
-            <span className="brand-subtitle">托爾尼斯暨瓦爾德里亞</span>
+            <span className="brand-name">索洛夫托爾尼斯暨瓦爾德里亞</span>
+            <span className="brand-subtitle">聯合帝國國立圖書館</span>
           </span>
         </a>
         <nav className="header-nav" aria-label="主導覽">
@@ -259,14 +259,14 @@ export default function Home() {
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-rule" /> 線上典藏 · 國立閱覽室</div>
             <h1 id="hero-title">典藏，向<br /><em>所有時代敞開。</em></h1>
-            <p className="hero-description">托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館，為帝國的記憶、知識與文獻，保存一處安靜而長久的所在。</p>
+            <p className="hero-description">索洛夫托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館，為帝國的記憶、知識與文獻，保存一處安靜而長久的所在。</p>
             <div className="hero-actions">
               <a className="button button-dark" href="#catalog">閱覽館藏 <ArrowDown size={16} /></a>
               {!auth.authenticated && <button className="button button-outline" onClick={() => void startDiscordLogin()} disabled={loginLoading}><LogIn size={16} />以 Discord 登入</button>}
             </div>
             <div className="hero-note"><span className="status-dot" />純線上典藏 · 無實體閱覽地址</div>
           </div>
-          <div className="hero-emblem" aria-label="聯合帝國國立圖書館徽章">
+          <div className="hero-emblem" aria-label="索洛夫托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館徽章">
             <div className="emblem-orbit orbit-one" /><div className="emblem-orbit orbit-two" />
             <img src="/imperial-crest.png" alt="" />
             <span className="emblem-caption">ARCHIVVM · IMPERII</span>
@@ -291,7 +291,7 @@ export default function Home() {
             <div>
               <div className="eyebrow"><span className="eyebrow-rule" /> INDEX OF COLLECTIONS</div>
               <h2 id="catalog-title">館藏目錄</h2>
-              <p>收錄於帝國國立圖書館的數位典藏。</p>
+              <p>收錄於索洛夫托爾尼斯暨瓦爾德里亞聯合帝國國立圖書館的數位典藏。</p>
             </div>
             <label className="search-field">
               <Search size={18} aria-hidden="true" />
@@ -348,7 +348,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="site-footer"><div className="footer-brand"><img src="/imperial-crest.png" alt="" /><span>托爾尼斯暨瓦爾德里亞聯合帝國<br /><strong>國立圖書館</strong></span></div><p>此為純線上典藏機構，不設實體閱覽地址。</p><a className="footer-request-link" href="https://docs.google.com/forms/d/e/1FAIpQLSfBiAKxuKn0o0IF9rqFliPm_GtJDk-jFy6k-hM_msm2qk_qrw/viewform?usp=header" target="_blank" rel="noopener noreferrer">申請機密典藏存取權限</a><span className="footer-seal">FIAT LUX · LET THERE BE LIGHT</span></footer>
+      <footer className="site-footer"><div className="footer-brand"><img src="/imperial-crest.png" alt="" /><span>索洛夫托爾尼斯暨瓦爾德里亞聯合帝國<br /><strong>國立圖書館</strong></span></div><p>此為純線上典藏機構，不設實體閱覽地址。</p><a className="footer-request-link" href="https://docs.google.com/forms/d/e/1FAIpQLSfBiAKxuKn0o0IF9rqFliPm_GtJDk-jFy6k-hM_msm2qk_qrw/viewform?usp=header" target="_blank" rel="noopener noreferrer">申請機密典藏存取權限</a><span className="footer-seal">FIAT LUX · LET THERE BE LIGHT</span></footer>
       {auth.authenticated && authLoading && <span className="sr-only">正在讀取登入狀態</span>}
       {!auth.authenticated && !authLoading && <span className="sr-only">{authLoading ? "" : "訪客閱覽模式"}</span>}
     </div>
