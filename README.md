@@ -17,8 +17,8 @@
 | --- | --- |
 | `LIBRARY_DISCORD_CLIENT_ID` | Discord OAuth Application 的 Client ID |
 | `LIBRARY_DISCORD_CLIENT_SECRET` | Discord OAuth Application 的 Client Secret |
-| `LIBRARY_ADMIN_DISCORD_IDS` | 可上傳 PDF 並發佈書籍的 Discord 使用者 ID；可用逗號或空白分隔多個 ID |
-| `LIBRARY_CONFIDENTIAL_DISCORD_IDS` | 可檢索及下載機密書籍的 Discord 使用者 ID；可用逗號或空白分隔多個 ID |
+| `LIBRARY_ADMIN_DISCORD_IDS` | 可上傳 PDF 並發佈書籍的 Discord 使用者 ID；管理員也會自動取得機密典藏閱覽權；可用逗號或空白分隔多個 ID |
+| `LIBRARY_CONFIDENTIAL_DISCORD_IDS` | 額外可檢索及下載機密書籍的 Discord 使用者 ID；不會因此取得上傳權；可用逗號或空白分隔多個 ID |
 
 ## Railway Storage Bucket
 
@@ -37,11 +37,11 @@
 
 Railway Storage Bucket 目前按儲存量以 US$0.015/GB-month 計費；Bucket API 操作和 Bucket egress 不另收費。Railway 目前未提供 Bucket 自動備份，請另行保留備份。若資料庫內已有指向 Manus 儲存空間或舊 R2 的書籍，需先把物件搬到 Railway Bucket 並保留資料庫中的 object key（例如 `private/books/...`），否則舊書目會保留但 PDF 無法下載。
 
-若權限名單沒有設定，該名單視為空，任何帳號都不會取得該項權限。管理員身分不會自動取得機密閱覽權限，兩份名單彼此獨立。
+若權限名單沒有設定，該名單視為空。管理員名單中的帳號可上傳及發佈，並自動取得機密閱覽權；`LIBRARY_CONFIDENTIAL_DISCORD_IDS` 可另外授權非管理員閱覽機密典藏，但不會給予上傳權。
 
 ## 書籍與檔案
 
-登入只確認 Discord 帳號。一般使用者登入後不會自動取得管理或機密閱覽權限。只有管理員名單中的帳號可上傳及發佈 PDF，檔案上限為 20 MiB。伺服器會檢查 PDF 標頭，然後保存到私有 Railway Storage Bucket。每次下載都會再次檢查公開／機密分類與 Discord ID 權限，再簽發短效下載 URL。資料庫保存書目、發布者 ID 與檔案物件 key；session cookie 使用隨機 token，資料庫只保存 token 的 SHA-256 雜湊，最長有效 14 天，登出會撤銷 session。
+登入只確認 Discord 帳號。一般使用者登入後不會自動取得管理或機密閱覽權限。只有管理員名單中的帳號可上傳及發佈 PDF，檔案上限為 20 MiB；管理員與機密閱覽名單中的帳號可檢索及下載機密書籍。伺服器會檢查 PDF 標頭，然後保存到私有 Railway Storage Bucket。每次下載都會再次檢查公開／機密分類與 Discord ID 權限，再簽發短效下載 URL。資料庫保存書目、發布者 ID 與檔案物件 key；session cookie 使用隨機 token，資料庫只保存 token 的 SHA-256 雜湊，最長有效 14 天，登出會撤銷 session。
 
 ## 開發命令
 

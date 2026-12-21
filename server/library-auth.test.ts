@@ -34,7 +34,7 @@ describe("Discord ID permissions", () => {
     vi.stubEnv("LIBRARY_CONFIDENTIAL_DISCORD_IDS", " 32345678901234567\n42345678901234567 ");
     expect(getPermissions("22345678901234567")).toEqual({
       isAdmin: true,
-      canReadConfidential: false,
+      canReadConfidential: true,
     });
     expect(getPermissions("42345678901234567")).toEqual({
       isAdmin: false,
@@ -42,10 +42,16 @@ describe("Discord ID permissions", () => {
     });
   });
 
-  it("does not grant one capability just because an ID has the other", () => {
+  it("grants confidential access to admins and separately listed readers", () => {
     vi.stubEnv("LIBRARY_ADMIN_DISCORD_IDS", "52345678901234567");
     vi.stubEnv("LIBRARY_CONFIDENTIAL_DISCORD_IDS", "62345678901234567");
-    expect(getPermissions("52345678901234567").canReadConfidential).toBe(false);
-    expect(getPermissions("62345678901234567").isAdmin).toBe(false);
+    expect(getPermissions("52345678901234567")).toEqual({
+      isAdmin: true,
+      canReadConfidential: true,
+    });
+    expect(getPermissions("62345678901234567")).toEqual({
+      isAdmin: false,
+      canReadConfidential: true,
+    });
   });
 });

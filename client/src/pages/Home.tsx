@@ -282,7 +282,7 @@ export default function Home() {
           <span className="collection-index">REGISTRA · 01</span>
         </section>
 
-        {auth.authenticated && <div className="login-state"><span><ShieldCheck size={16} /></span><p>{auth.isAdmin ? "Discord 身分已確認；管理員發佈權限已啟用。" : auth.canReadConfidential ? "Discord 身分已確認；已授予機密典藏閱覽權限。" : "已以 Discord 訪客身分登入；目前沒有額外的管理或機密閱覽權限。"}</p></div>}
+        {auth.authenticated && <div className="login-state"><span><ShieldCheck size={16} /></span><p>{auth.isAdmin ? "Discord 身分已確認；管理員發佈與機密典藏閱覽權限已啟用。" : auth.canReadConfidential ? "Discord 身分已確認；已授予機密典藏閱覽權限。" : "已以 Discord 訪客身分登入；目前沒有額外的管理或機密閱覽權限。"}</p></div>}
 
         {status && <div className={`status-message status-${status.kind}`} role="status"><span>{status.kind === "success" ? <Check size={17} /> : status.kind === "error" ? <CircleAlert size={17} /> : <ShieldCheck size={17} />}</span><p>{status.text}</p><button aria-label="關閉訊息" onClick={() => setStatus(null)}>×</button></div>}
 

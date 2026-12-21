@@ -31,9 +31,12 @@ function discordIdsFromEnv(name: string): Set<string> {
 }
 
 export function getPermissions(discordId: string) {
+  const isAdmin = discordIdsFromEnv("LIBRARY_ADMIN_DISCORD_IDS").has(discordId);
+  const isConfidentialReader = discordIdsFromEnv("LIBRARY_CONFIDENTIAL_DISCORD_IDS").has(discordId);
+
   return {
-    isAdmin: discordIdsFromEnv("LIBRARY_ADMIN_DISCORD_IDS").has(discordId),
-    canReadConfidential: discordIdsFromEnv("LIBRARY_CONFIDENTIAL_DISCORD_IDS").has(discordId),
+    isAdmin,
+    canReadConfidential: isAdmin || isConfidentialReader,
   };
 }
 
