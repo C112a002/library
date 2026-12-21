@@ -2,6 +2,10 @@
 
 繁體中文線上典藏網站，採用 React、Express、tRPC 與 Drizzle。網站以 Discord OAuth 登入，權限依伺服器端 Discord ID 名單檢查；所有上傳 PDF 均保存在私有物件儲存空間。
 
+## 健康檢查與部署版本
+
+`GET /api/health` 回傳服務健康狀態與目前 Railway Git 部署的 commit 短 SHA，例如 `{"status":"ok","revision":"d0beb8f5c55b"}`。此回應設為 `no-store`；非 Git 觸發的部署或未提供有效 SHA 時，`revision` 為 `null`。
+
 ## Discord OAuth 設定
 
 在 Discord Developer Portal 建立或選擇 OAuth2 Application，於 OAuth2 Redirects 加入網站來源加上 `/api/library/auth/callback` 的完整網址。例如目前 Railway 部署使用：
